@@ -12,6 +12,7 @@ import { loadMaps, placeLights, worldUniforms } from './render/world.ts'
 import { Chase } from './simulation/camera.ts'
 import { Controls, initialEncounters } from './simulation/controls.ts'
 import { Encounters } from './simulation/encounters.ts'
+import { phoneHelm, type PhoneHelm } from './simulation/phone.ts'
 import { Vessel } from './simulation/vessel.ts'
 
 declare function loadingProgress(percent: number): void
@@ -37,7 +38,7 @@ function reveal() {
   else window.setTimeout(() => loading.remove(), 350)
 }
 
-async function launch() {
+async function launch(phone?: PhoneHelm) {
   const canvas = document.querySelector('canvas')!
   const renderer = new WebGLRenderer({
     canvas,
@@ -65,7 +66,7 @@ async function launch() {
   const events = new Encounters(ocean.sea.rogue, seed, initialEncounters(options))
   const camera = new Chase()
   const post = new Lens(renderer, world, hdr)
-  const controls = new Controls(canvas, camera, sound, storm, events.enabled)
+  const controls = new Controls(canvas, camera, sound, storm, events.enabled, phone)
   const scene = new Scene()
   scene.add(makeSky(world), ocean.mesh, boat.group, spray.group, storm.mesh, rain(world, compact))
   function resize() {
@@ -108,7 +109,7 @@ async function launch() {
         if (changed && (hadWave || ocean.sea.rogue.amplitude > 0)) spray.resetSurface()
         if (first || dt > 0) {
           ocean.sea.update(time, dt)
-          vessel.step(dt, ocean.sea, controls.sample())
+          vessel.step(dt, ocean.sea, controls.sample(dt))
         } else {
           // Rebase a paused hull without advancing the clock or helm.
           vessel.followWave(ocean.sea)
@@ -148,8 +149,34 @@ async function launch() {
       tick(ms)
       reveal()
     } catch (error) {
+      phone?.stop()
       showError(error)
     }
   })
 }
-launch().catch(showError)
+async function start() {
+  if (import.meta.env.VITE_PHONE_HELM === 'off') return launch()
+  const departure = document.getElementById('departure')!
+  const sail = document.getElementById('sail')!
+  meter.hidden = true
+  departure.hidden = false
+  const phone = phoneHelm(() => sail.click())
+  const steer = (event: KeyboardEvent) => {
+    if (document.querySelector('dialog[open]') || event.altKey || event.ctrlKey || event.metaKey) return
+    if (/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(event.code)) sail.click()
+  }
+  window.addEventListener('keydown', steer)
+  await new Promise<void>((resolve) => {
+    sail.onclick = () => resolve()
+  })
+  window.removeEventListener('keydown', steer)
+  departure.hidden = true
+  meter.hidden = false
+  try {
+    await launch(phone)
+  } catch (error) {
+    phone.stop()
+    throw error
+  }
+}
+start().catch(showError)

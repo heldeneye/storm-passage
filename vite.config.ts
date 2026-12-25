@@ -1,10 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vite'
+import { defineConfig, normalizePath } from 'vite'
 
 const threeRoot = resolve(dirname(fileURLToPath(import.meta.resolve('three'))), '..')
 const threeLicense = readFileSync(resolve(threeRoot, 'LICENSE'), 'utf8')
+const sdkRoot = normalizePath(dirname(fileURLToPath(import.meta.resolve('@controller-plus/sdk/relay-host'))))
+const localOnly = process.env.VITE_PHONE_HELM === 'off'
+const phoneLicense = localOnly
+  ? ''
+  : readFileSync(resolve(sdkRoot, '../LICENSE.md'), 'utf8')
 const textures = new Map<string, string>()
 
 // Keep the download and the offline game identical. Separate the heavy texture
@@ -35,7 +40,11 @@ export default defineConfig({
     assetsInlineLimit: 4 * 1024 * 1024,
     modulePreload: false,
     chunkSizeWarningLimit: 4096,
-    rollupOptions: { output: { inlineDynamicImports: true } },
+    rollupOptions: {
+      output: { inlineDynamicImports: true },
+      // Drop even the SDK's module-level constant tables in the local-only build.
+      treeshake: localOnly ? { moduleSideEffects: (id) => !id.startsWith(sdkRoot + '/') } : true,
+    },
   },
   plugins: [
     {
@@ -67,7 +76,7 @@ export default defineConfig({
         if (shell === source || !shell.includes('</body>') || !textures.size)
           this.error('Cannot embed the scene')
         const body = [
-          '<!--\n' + threeLicense + '-->',
+          '<!--\n' + threeLicense + phoneLicense + '-->',
           streamTextures(shell, code),
           '<script type="module">' + code + '</script>',
           '</body>',

@@ -38,6 +38,70 @@
       canvas.idle {
         cursor: none;
       }
+      .helm-action {
+        font-family: inherit;
+        font-size: 15px;
+        font-weight: 600;
+        padding: 12px 18px;
+        min-height: 44px;
+        border: 1px solid #bddfff60;
+        background: #071624e6;
+        border-radius: 12px;
+        color: #f1f5fc;
+        cursor: pointer;
+      }
+      .helm-action:hover, .helm-action:focus-visible {
+        border-color: #75e6db;
+      }
+      #sail, #phone-connect {
+        background: #75e6db;
+        color: #06222d;
+      }
+      #departure {
+        display: grid;
+        gap: 10px;
+      }
+      #departure[hidden] {
+        display: none;
+      }
+      #phone-settings {
+        margin: 0 18px 16px;
+      }
+      #phone-dialog {
+        width: min(380px, 94vw);
+        padding: 24px;
+        text-align: center;
+        color: #eff7ff;
+        background: #091b2b;
+        border: 1px solid #bddfff45;
+        border-radius: 20px;
+        line-height: 1.5;
+      }
+      #phone-dialog::backdrop {
+        background: #02091188;
+      }
+      #phone-dialog h2 {
+        margin: 0;
+        font: 30px Georgia, serif;
+      }
+      #phone-seat, #phone-code {
+        color: #75e6db;
+        font-weight: bold;
+        letter-spacing: 0.1em;
+      }
+      #phone-qr {
+        width: min(236px, 58vw);
+        padding: 14px;
+        background: white;
+        border-radius: 8px;
+      }
+      #phone-code {
+        margin: 0 0 16px;
+        font-size: 21px;
+      }
+      #phone-dialog button {
+        margin: 4px;
+      }
       #settings {
         position: fixed;
         top: max(12px, calc(env(safe-area-inset-top) + 6px));
@@ -410,6 +474,10 @@
         >
           Loading
         </div>
+        <div id="departure" hidden>
+          <button class="helm-action" id="sail">Set sail</button>
+          <button class="helm-action" id="phone-start">Use phone as helm</button>
+        </div>
         <div id="failure" role="alert"></div>
         <button id="retry" type="button" hidden>Try again</button>
         <noscript>Enable JavaScript to play Storm Passage.</noscript>
@@ -439,6 +507,15 @@
       role="application"
       aria-label="Storm Passage. W to accelerate, S to slow down or reverse, A and D to steer. Drag to look around, scroll to zoom. Space to pause, M for sound, L for lightning, E for rare encounters, H for help."
     ></canvas>
+    <dialog id="phone-dialog" aria-labelledby="phone-title" aria-describedby="phone-status">
+      <h2 id="phone-title">Phone helm</h2>
+      <div id="phone-seat">P1 · Phone</div>
+      <p id="phone-status" role="status"></p>
+      <img id="phone-qr" alt="Scan to join as P1" hidden />
+      <div id="phone-code"></div>
+      <button class="helm-action" id="phone-connect">Connect</button>
+      <button class="helm-action" id="phone-close">Cancel</button>
+    </dialog>
     <div id="settings" hidden>
       <button type="button" id="settings-button" aria-label="Settings" title="Settings"
         aria-expanded="false" aria-controls="settings-panel">
@@ -458,6 +535,7 @@
           <input type="checkbox" role="switch" id="encounters" aria-labelledby="encounters-title"
             aria-describedby="encounters-detail" aria-keyshortcuts="E" autocomplete="off" />
         </label>
+        <button class="helm-action" id="phone-settings" hidden>Use phone as helm</button>
       </div>
     </div>
     <div id="touch" hidden>
