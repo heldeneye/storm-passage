@@ -1,6 +1,7 @@
 import { touchControls } from './touch.ts'
 import { clamp } from './math.ts'
 import type { Chase } from './camera.ts'
+import type { PhoneHelm } from './phone.ts'
 import type { Helm } from './vessel.ts'
 import type { StormAudio } from '../atmosphere/audio.ts'
 import type { Lightning } from '../atmosphere/lightning.ts'
@@ -71,10 +72,11 @@ export class Controls {
 
   constructor(
     canvas: HTMLCanvasElement,
-    camera: Chase,
+    private readonly camera: Chase,
     sound: StormAudio,
     storm: Lightning,
     encounters: boolean,
+    private readonly phone?: PhoneHelm,
   ) {
     const wake = () => {
       this.drawUntil = performance.now() + 690
@@ -116,6 +118,24 @@ export class Controls {
       camera.reset()
       this.touch?.sync()
     }
+    const toggleEncounters = () => {
+      this.encounterSwitch.checked = !this.encounters
+      changed()
+    }
+    const togglePause = () => {
+      this.stopped = !this.stopped
+      sound.pause(this.paused)
+      const prompt = phone?.paired ? 'Resume on phone or press Space' : 'Press Space to resume'
+      notify(this.stopped ? 'Paused · ' + prompt : '')
+      phone?.setPhase(this.stopped ? 'paused' : 'sailing')
+    }
+    phone?.bind((action) => {
+      wake()
+      if (action === 'start') togglePause()
+      if (action === 'reset') resetCamera()
+      if (action === 'encounters') toggleEncounters()
+    }, notify)
+    phone?.setPhase('sailing')
     const clear = () => {
       this.keys.clear()
       this.fingers.clear()
@@ -130,6 +150,7 @@ export class Controls {
     window.addEventListener('blur', clear)
     window.addEventListener('resize', wake)
     window.addEventListener('keydown', (event) => {
+      if (phone && document.querySelector('#phone-dialog[open]')) return
       if (event.ctrlKey || event.metaKey || event.altKey) return
       const key = event.code
       if (key === 'Space' && settings.contains(event.target as Node)) return
@@ -170,8 +191,7 @@ export class Controls {
       }
       switch (key) {
         case 'KeyE':
-          this.encounterSwitch.checked = !this.encounters
-          changed()
+          toggleEncounters()
           break
         case 'KeyH':
           this.help = !this.help
@@ -196,9 +216,7 @@ export class Controls {
           notify(storm.enabled ? 'Lightning on' : 'Lightning off')
           break
         case 'Space':
-          this.stopped = !this.stopped
-          sound.pause(this.paused)
-          notify(this.stopped ? 'Paused · Press Space to resume' : '')
+          togglePause()
           break
       }
     })
@@ -266,15 +284,21 @@ export class Controls {
     return !this.paused || performance.now() < this.drawUntil
   }
 
-  sample() {
+  sample(dt = 0) {
+    const phone = this.phone?.input
+    if (phone?.look(this.camera, dt)) this.touch?.sync()
     const held = (key: string, arrow: string) => Number(this.keys.has(key) || this.keys.has(arrow))
     this.helm.thrust = clamp(
-      held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') + (this.touch?.helm.thrust ?? 0),
+      held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown') +
+        (this.touch?.helm.thrust ?? 0) +
+        (phone?.thrust ?? 0),
       -1,
       1,
     )
     this.helm.turn = clamp(
-      held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') + (this.touch?.helm.turn ?? 0),
+      held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft') +
+        (this.touch?.helm.turn ?? 0) +
+        (phone?.turn ?? 0),
       -1,
       1,
     )
